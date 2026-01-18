@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Terminal Enthusiast - Portfolio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: none;
+        }
+
+        :root {
+            --terminal-green: #00ff41;
+            --terminal-amber: #ffb300;
+            --terminal-cyan: #00e5ff;
+            --terminal-blue: #2962ff;
+            --terminal-red: #ff1744;
+            --terminal-bg: #0a0a0a;
+            --terminal-text: #f0f0f0;
+            --terminal-gray: #424242;
+        }
+
+        body {
+            background-color: var(--terminal-bg);
+            color: var(--terminal-text);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        .terminal-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Cursor */
+        .cursor {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--terminal-green);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            mix-blend-mode: difference;
+            transition: transform 0.2s;
+        }
+
+        .cursor-follower {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            background-color: var(--terminal-green);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9998;
+            transition: transform 0.1s;
+        }
+
+        .cursor-click {
+            transform: scale(0.8);
+        }
+
+        /* Scanline Effect */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                transparent 50%,
+                rgba(0, 255, 65, 0.03) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 9997;
+            opacity: 0.3;
+        }
+
+        /* CRT Effect */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 9996;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        /* Terminal Typing Animation */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .terminal-caret {
+            animation: blink 1s infinite;
+            color: var(--terminal-green);
+        }
+
+        /* Glitch Effect */
+        @keyframes glitch {
+            0% {
+                transform: translate(0);
+            }
+            20% {
+                transform: translate(-2px, 2px);
+            }
+            40% {
+                transform: translate(-2px, -2px);
+            }
+            60% {
+                transform: translate(2px, 2px);
+            }
+            80% {
+                transform: translate(2px, -2px);
+            }
+            100% {
+                transform: translate(0);
+            }
+        }
+
+        .glitch:hover {
+            animation: glitch 0.5s linear;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--terminal-bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--terminal-green);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--terminal-cyan);
+        }
+
+        /* Smooth Scroll */
+        html {
+            scroll-behavior: smooth;
+        }
+
+        /* Reveal Animation */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s ease;
+        }
+
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Pulse Animation */
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        /* Matrix Rain Effect */
+        .matrix-rain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.03;
+        }
+    </style>
+</head>
+<body class="crt">
+    <!-- Custom Cursor -->
+    <div class="cursor"></div>
+    <div class="cursor-follower"></div>
+    <div class="scanlines"></div>
+    
+    <!-- Matrix Rain Effect -->
+    <canvas id="matrixRain" class="matrix-rain"></canvas>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Custom Cursor Component
+        const CustomCursor = () => {
+            const [position, setPosition] = useState({ x: 0, y: 0 });
+            const [clicked, setClicked] = useState(false);
+            const cursorRef = useRef(null);
+            const followerRef = useRef(null);
+
+            useEffect(() => {
+                const moveCursor = (e) => {
+                    setPosition({ x: e.clientX, y: e.clientY });
+                    
+                    if (cursorRef.current && followerRef.current) {
+                        cursorRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+                        followerRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+                    }
+                };
+
+                const handleMouseDown = () => setClicked(true);
+                const handleMouseUp = () => setClicked(false);
+
+                window.addEventListener('mousemove', moveCursor);
+                window.addEventListener('mousedown', handleMouseDown);
+                window.addEventListener('mouseup', handleMouseUp);
+
+                return () => {
+                    window.removeEventListener('mousemove', moveCursor);
+                    window.removeEventListener('mousedown', handleMouseDown);
+                    window.removeEventListener('mouseup', handleMouseUp);
+                };
+            }, []);
+
+            return (
+                <>
+                    <div 
+                        ref={cursorRef} 
+                        className={`cursor ${clicked ? 'cursor-click' : ''}`}
+                        style={{ left: '-10px', top: '-10px' }}
+                    />
+                    <div 
+                        ref={followerRef} 
+                        className="cursor-follower"
+                        style={{ left: '-4px', top: '-4px' }}
+                    />
+                </>
+            );
+        };
+
+        // Matrix Rain Effect Component
+        const MatrixRain = () => {
+            const canvasRef = useRef(null);
+
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                
+                // Set canvas dimensions
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                
+                const fontSize = 14;
+                const columns = Math.floor(canvas.width / fontSize);
+                const drops = Array(columns).fill(1);
+                
+                // Matrix characters
+                const chars = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン";
+                
+                function draw() {
+                    // Semi-transparent black background for trail effect
+                    ctx.fillStyle = 'rgba(10, 10, 10, 0.05)';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Set text color and font
+                    ctx.fillStyle = '#00ff41';
+                    ctx.font = `${fontSize}px JetBrains Mono`;
+                    
+                    for (let i = 0; i < drops.length; i++) {
+                        const text = chars[Math.floor(Math.random() * chars.length)];
+                        
+                        // Draw the character
+                        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                        
+                        // Reset drop when it reaches bottom with random chance
+                        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                            drops[i] = 0;
+                        }
+                        
+                        drops[i]++;
+                    }
+                }
+                
+                const interval = setInterval(draw, 33);
+                
+                const handleResize = () => {
+                    canvas.width = window.innerWidth;
+                    canvas.height = window.innerHeight;
+                };
+                
+                window.addEventListener('resize', handleResize);
+                
+                return () => {
+                    clearInterval(interval);
+                    window.removeEventListener('resize', handleResize);
+                };
+            }, []);
+
+            return <canvas ref={canvasRef} id="matrixRain"></canvas>;
+        };
+
+        // Interactive Terminal Component
+        const InteractiveTerminal = () => {
+            const [input, setInput] = useState('');
+            const [output, setOutput] = useState([]);
+            const [history, setHistory] = useState([]);
+            const [historyIndex, setHistoryIndex] = useState(-1);
+            const terminalRef = useRef(null);
+
+            const commands = {
+                help: {
+                    desc: "Menampilkan semua perintah yang tersedia",
+                    execute: () => `
+┌──────────────────────────────────────────────┐
+│           DAFTAR PERINTAH TERSEDIA           │
+├──────────────────────────────────────────────┤
+│ help        - Menampilkan bantuan ini        │
+│ about       - Tentang saya                   │
+│ skills      - Keahlian teknis                │
+│ projects    - Proyek yang telah dibuat       │
+│ experience  - Pengalaman kerja               │
+│ contact     - Informasi kontak               │
+│ clear       - Membersihkan terminal          │
+│ theme       - Mengubah tema (dark/light)     │
+│ github      - Membuka profil GitHub          │
+│ resume      - Mengunduh CV                   │
+└──────────────────────────────────────────────┘
+`
+                },
+                about: {
+                    desc: "Informasi tentang saya",
+                    execute: () => `
+┌──────────────────────────────────────────────┐
+│                 TENTANG SAYA                 │
+├──────────────────────────────────────────────┤
+│ Nama:        Ahmad Fauzi                     │
+│ Role:        Full Stack Developer            │
+│ Lokasi:      Jakarta, Indonesia              │
+│                                             │
+│ Saya adalah pengembang software dengan lebih │
+│ dari 5 tahun pengalaman dalam membangun      │
+│ aplikasi web dan mobile. Passion saya adalah │
+│ menciptakan solusi teknologi yang elegan dan │
+│ efisien dengan kode yang bersih dan scalable.│
+│                                             │
+│ Saat tidak ngoding, saya suka menjelajahi    │
+│ teknologi baru, membaca dokumentasi, dan     │
+│ berkontribusi ke proyek open source.         │
+└──────────────────────────────────────────────┘
+`
+                },
+                skills: {
+                    desc: "Keahlian teknis saya",
+                    execute: () => `
+┌──────────────────────────────────────────────┐
+│                  KEAHLIAN                    │
+├──────────────────────────────────────────────┤
+│ 🚀 Frontend:                                 │
+│   • React, Vue.js, TypeScript                │
+│   • Tailwind CSS, Styled Components          │
+│   • Next.js, Redux, GraphQL                  │
+│                                             │
+│ ⚙️ Backend:                                  │
+│   • Node.js, Express, Django                 │
+│   • PostgreSQL, MongoDB, Redis               │
+│   • REST & GraphQL APIs                      │
+│                                             │
+│ 🛠️ DevOps & Tools:                           │
+│   • Docker, Kubernetes, AWS                  │
+│   • Git, CI/CD, Jenkins                      │
+│   • Linux, Bash, Nginx                       │
+└──────────────────────────────────────────────┘
+`
+                },
+                projects: {
+                    desc: "Proyek yang telah dibuat",
+                    execute: () => `
+┌──────────────────────────────────────────────┐
+│                  PROYEK                      │
+├──────────────────────────────────────────────┤
+│ 1. E-Commerce Platform (2023)                │
+│    • Tech: React, Node.js, MongoDB, Stripe   │
+│    • Fitur: Cart, Payment, Admin Dashboard   │
+│    • GitHub: github.com/user/ecommerce       │
+│                                             │
+│ 2. Health Monitoring App (2022)              │
+│    • Tech: React Native, Firebase, GraphQL   │
+│    • Fitur: Real-time tracking, Notifikasi   │
+│    • Live: healthapp.demo.com                │
+│                                             │
+│ 3. Task Management System (2022)             │
+│    • Tech: Vue.js, Express, PostgreSQL       │
+│    • Fitur: Kanban, Time Tracking, Reports   │
+│    • GitHub: github.com/user/taskmanager     │
+└──────────────────────────────────────────────┘
+`
+                },
+                contact: {
+                    desc: "Informasi kontak",
+                    execute: () => `
+┌──────────────────────────────────────────────┐
+│                  KONTAK                      │
+├──────────────────────────────────────────────┤
+│ 📧 Email:    ahmad.fauzi@example.com         │
+│ 📱 WhatsApp: +62 812-3456-7890               │
+│ 💼 LinkedIn: linkedin.com/in/ahmadfauzi      │
+│ 🐙 GitHub:   github.com/ahmadfauzi           │
+│ 🐦 Twitter:  twitter.com/ahmadfauzi_dev      │
+└──────────────────────────────────────────────┘
+`
+                },
+                clear: {
+                    desc: "Membersihkan terminal",
+                    execute: () => {
+                        setOutput([]);
+                        return '';
+                    }
+                },
+                theme: {
+                    desc: "Mengubah tema (dark/light)",
+                    execute: () => {
+                        const body = document.body;
+                        if (body.classList.contains('crt')) {
+                            body.classList.remove('crt');
+                            return 'Tema diubah ke mode Light (CRT effect dimatikan)';
+                        } else {
+                            body.classList.add('crt');
+                            return 'Tema diubah ke mode Dark (CRT effect diaktifkan)';
+                        }
+                    }
+                },
+                github: {
+                    desc: "Membuka profil GitHub",
+                    execute: () => {
+                        window.open('https://github.com/ahmadfauzi', '_blank');
+                        return 'Membuka profil GitHub di tab baru...';
+                    }
+                },
+                resume: {
+                    desc: "Mengunduh CV",
+                    execute: () => {
+                        // Simulasi download CV
+                        const link = document.createElement('a');
+                        link.href = '#';
+                        link.download = 'ahmad_fauzi_cv.pdf';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        return 'Mengunduh CV... (simulasi)';
+                    }
+                }
+            };
+
+            const handleCommand = (cmd) => {
+                const trimmedCmd = cmd.trim().toLowerCase();
+                const time = new Date().toLocaleTimeString();
+                
+                setOutput(prev => [...prev, { 
+                    type: 'input', 
+                    text: `$ visitor@terminal:~$ ${cmd}`,
+                    time 
+                }]);
+                
+                if (commands[trimmedCmd]) {
+                    const result = commands[trimmedCmd].execute();
+                    if (result) {
+                        setOutput(prev => [...prev, { 
+                            type: 'output', 
+                            text: result,
+                            time 
+                        }]);
+                    }
+                } else if (trimmedCmd) {
+                    setOutput(prev => [...prev, { 
+                        type: 'error', 
+                        text: `Perintah "${cmd}" tidak ditemukan. Ketik "help" untuk melihat daftar perintah.`,
+                        time 
+                    }]);
+                }
+                
+                setHistory(prev => [...prev, cmd]);
+                setHistoryIndex(-1);
+                setInput('');
+            };
+
+            const handleKeyDown = (e) => {
+                if (e.key === 'Enter' && input.trim()) {
+                    handleCommand(input);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (history.length > 0) {
+                        const newIndex = historyIndex < history.length - 1 ? historyIndex + 1 : 0;
+                        setHistoryIndex(newIndex);
+                        setInput(history[history.length - 1 - newIndex] || '');
+                    }
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (historyIndex > 0) {
+                        const newIndex = historyIndex - 1;
+                        setHistoryIndex(newIndex);
+                        setInput(history[history.length - 1 - newIndex] || '');
+                    } else if (historyIndex === 0) {
+                        setHistoryIndex(-1);
+                        setInput('');
+                    }
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const matchingCommands = Object.keys(commands).filter(cmd => 
+                        cmd.startsWith(input.toLowerCase())
+                    );
+                    if (matchingCommands.length === 1) {
+                        setInput(matchingCommands[0]);
+                    }
+                }
+            };
+
+            useEffect(() => {
+                // Initial output
+                setOutput([
+                    { 
+                        type: 'output', 
+                        text: '┌──────────────────────────────────────────────┐\n│   SELAMAT DATANG DI TERMINAL PORTOFOLIO    │\n├──────────────────────────────────────────────┤\n│  Ketik "help" untuk melihat daftar perintah  │\n└──────────────────────────────────────────────┘',
+                        time: new Date().toLocaleTimeString() 
+                    }
+                ]);
+            }, []);
+
+            useEffect(() => {
+                if (terminalRef.current) {
+                    terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+                }
+            }, [output]);
+
+            return (
+                <div className="max-w-4xl mx-auto p-4">
+                    <div className="bg-black bg-opacity-90 border-2 border-green-500 rounded-lg shadow-2xl shadow-green-900/50 overflow-hidden">
+                        {/* Terminal Header */}
+                        <div className="bg-gray-900 px-4 py-2 flex justify-between items-center border-b border-green-500">
+                            <div className="flex items-center space-x-2">
+                                <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                                <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                                <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                            </div>
+                            <div className="terminal-font text-sm text-green-400">
+                                visitor@terminal: ~/portfolio
+                            </div>
+                            <div className="text-xs text-gray-400">
+                                v1.0.0
+                            </div>
+                        </div>
+                        
+                        {/* Terminal Body */}
+                        <div 
+                            ref={terminalRef}
+                            className="p-4 h-96 overflow-y-auto terminal-font text-sm leading-relaxed"
+                        >
+                            {output.map((item, index) => (
+                                <div key={index} className="mb-2">
+                                    {item.type === 'input' && (
+                                        <div className="text-green-400">{item.text}</div>
+                                    )}
+                                    {item.type === 'output' && (
+                                        <div className="text-cyan-300 whitespace-pre">{item.text}</div>
+                                    )}
+                                    {item.type === 'error' && (
+                                        <div className="text-red-400">{item.text}</div>
+                                    )}
+                                    <div className="text-gray-500 text-xs">[{item.time}]</div>
+                                </div>
+                            ))}
+                            
+                            {/* Input Line */}
+                            <div className="flex items-center mt-4">
+                                <span className="text-green-400 mr-2">visitor@terminal:~$</span>
+                                <input
+                                    type="text"
+                                    value={input}
+                                    onChange={(e) => setInput(e.target.value)}
+                                    onKeyDown={handleKeyDown}
+                                    className="flex-1 bg-transparent outline-none text-green-300 terminal-font"
+                                    placeholder="Ketik perintah di sini..."
+                                    autoFocus
+                                />
+                                <span className="terminal-caret ml-1">|</span>
+                            </div>
+                        </div>
+                        
+                        {/* Terminal Footer */}
+                        <div className="bg-gray-900 px-4 py-2 border-t border-green-500 text-xs text-gray-400 flex justify-between">
+                            <div>
+                                <span className="text-green-400">TIP:</span> Gunakan tombol panah atas/bawah untuk navigasi history
+                            </div>
+                            <div>
+                                Perintah: <span className="text-amber-300">{input.length}</span> karakter
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* Quick Commands */}
+                    <div className="mt-6 flex flex-wrap gap-2 justify-center">
+                        {Object.entries(commands).map(([cmd, info]) => (
+                            <button
+                                key={cmd}
+                                onClick={() => handleCommand(cmd)}
+                                className="px-3 py-2 bg-gray-900 hover:bg-gray-800 border border-green-700 rounded text-green-300 hover:text-green-200 terminal-font text-sm transition-all duration-200 hover:scale-105"
+                            >
+                                {cmd}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // GitHub Activity Graph Component
+        const GitHubActivity = () => {
+            const [activity, setActivity] = useState([]);
+            
+            // Simulate GitHub activity data
+            useEffect(() => {
+                // In a real app, you would fetch this from GitHub API
+                const generateMockActivity = () => {
+                    const weeks = [];
+                    for (let i = 0; i < 52; i++) {
+                        const days = [];
+                        for (let j = 0; j < 7; j++) {
+                            // Random activity levels
+                            const level = Math.floor(Math.random() * 5);
+                            days.push(level);
+                        }
+                        weeks.push(days);
+                    }
+                    return weeks;
+                };
+                
+                setActivity(generateMockActivity());
+            }, []);
+            
+            const getColor = (level) => {
+                const colors = [
+                    'bg-gray-900',
+                    'bg-green-900',
+                    'bg-green-700',
+                    'bg-green-500',
+                    'bg-green-300'
+                ];
+                return colors[level];
+            };
+            
+            return (
+                <div className="max-w-4xl mx-auto mt-16 p-6 bg-black bg-opacity-70 border border-green-500 rounded-lg">
+                    <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-2xl font-bold text-green-400 terminal-font">
+                            <i className="fab fa-github mr-2"></i>GitHub Activity
+                        </h2>
+                        <div className="text-gray-400 text-sm">
+                            Last updated: {new Date().toLocaleDateString()}
+                        </div>
+                    </div>
+                    
+                    <div className="mb-4 text-gray-300">
+                        Visualisasi kontribusi coding selama setahun terakhir. Setiap kotak mewakili satu hari.
+                    </div>
+                    
+                    <div className="overflow-x-auto">
+                        <div className="flex space-x-1">
+                            {activity.map((week, weekIndex) => (
+                                <div key={weekIndex} className="flex flex-col space-y-1">
+                                    {week.map((day, dayIndex) => (
+                                        <div 
+                                            key={dayIndex}
+                                            className={`w-3 h-3 ${getColor(day)} border border-gray-800 rounded-sm`}
+                                            title={`Level: ${day}`}
+                                        />
+                                    ))}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    
+                    <div className="flex justify-between items-center mt-4 text-sm text-gray-400">
+                        <div className="flex items-center space-x-4">
+                            <div className="flex items-center">
+                                <span className="mr-2">Less</span>
+                                <div className="flex space-x-1">
+                                    {[0, 1, 2, 3, 4].map(level => (
+                                        <div key={level} className={`w-3 h-3 ${getColor(level)} border border-gray-800 rounded-sm`} />
+                                    ))}
+                                </div>
+                                <span className="ml-2">More</span>
+                            </div>
+                        </div>
+                        <a 
+                            href="https://github.com/ahmadfauzi" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-green-400 hover:text-green-300 transition-colors terminal-font"
+                        >
+                            View GitHub Profile →
+                        </a>
+                    </div>
+                </div>
+            );
+        };
+
+        // Projects Component with Code Snippets
+        const Projects = () => {
+            const projects = [
+                {
+                    title: "E-Commerce Platform",
+                    description: "Platform e-commerce modern dengan React, Node.js, dan microservices architecture.",
+                    tech: ["React", "Node.js", "MongoDB", "Stripe", "Docker"],
+                    github: "https://github.com/ahmadfauzi/ecommerce",
+                    live: "https://ecommerce.demo.com",
+                    codeSnippet: `// Contoh kode: Product Component
+import React, { useState } from 'react';
+import { useCart } from '../hooks/useCart';
+
+const ProductCard = ({ product }) => {
+  const [quantity, setQuantity] = useState(1);
+  const { addToCart } = useCart();
+  
+  const handleAddToCart = () => {
+    addToCart({ ...product, quantity });
+    setQuantity(1);
+  };
+  
+  return (
+    <div className="product-card">
+      <img src={product.image} alt={product.name} />
+      <h3>{product.name}</h3>
+      <p>${product.price}</p>
+      <div className="quantity-selector">
+        <button onClick={() => setQuantity(q => q > 1 ? q - 1 : 1)}>-</button>
+        <span>{quantity}</span>
+        <button onClick={() => setQuantity(q => q + 1)}>+</button>
+      </div>
+      <button onClick={handleAddToCart}>Add to Cart</button>
+    </div>
+  );
+};`
+                },
+                {
+                    title: "Health Monitoring App",
+                    description: "Aplikasi monitoring kesehatan dengan real-time data visualization dan notifikasi.",
+                    tech: ["React Native", "Firebase", "GraphQL", "Chart.js"],
+                    github: "https://github.com/ahmadfauzi/healthapp",
+                    live: "https://healthapp.demo.com",
+                    codeSnippet: `// Contoh kode: Health Data Fetching
+import { useQuery, gql } from '@apollo/client';
+
+const GET_HEALTH_DATA = gql\`
+  query GetHealthData($userId: ID!, $date: String!) {
+    healthData(userId: $userId, date: $date) {
+      heartRate
+      steps
+      calories
+      sleepHours
+      timestamp
+    }
+  }
+\`;
+
+const HealthDashboard = () => {
+  const { loading, error, data } = useQuery(GET_HEALTH_DATA, {
+    variables: { userId: 'user123', date: '2023-10-01' },
+    pollInterval: 30000 // Refresh setiap 30 detik
+  });
+  
+  if (loading) return <LoadingSpinner />;
+  if (error) return <ErrorMessage error={error} />;
+  
+  return (
+    <div className="dashboard">
+      <HealthChart data={data.healthData} />
+      <HealthStats data={data.healthData} />
+    </div>
+  );
+};`
+                },
+                {
+                    title: "Task Management System",
+                    description: "Sistem manajemen tugas dengan drag & drop interface dan real-time collaboration.",
+                    tech: ["Vue.js", "Express", "PostgreSQL", "WebSockets"],
+                    github: "https://github.com/ahmadfauzi/taskmanager",
+                    live: "https://taskmanager.demo.com",
+                    codeSnippet: `// Contoh kode: Drag & Drop Task Component
+<template>
+  <div class="task-board">
+    <div 
+      v-for="column in columns" 
+      :key="column.id"
+      class="task-column"
+      @dragover.prevent
+      @drop="handleDrop($event, column.id)"
+    >
+      <h3>{{ column.title }}</h3>
+      <draggable 
+        v-model="column.tasks"
+        group="tasks"
+        @end="handleDragEnd"
+      >
+        <task-card
+          v-for="task in column.tasks"
+          :key="task.id"
+          :task="task"
+          draggable="true"
+          @dragstart="handleDragStart($event, task)"
+        />
+      </draggable>
+    </div>
+  </div>
+</template>`
+                }
+            ];
+            
+            const [copiedIndex, setCopiedIndex] = useState(null);
+            
+            const copyToClipboard = (text, index) => {
+                navigator.clipboard.writeText(text);
+                setCopiedIndex(index);
+                setTimeout(() => setCopiedIndex(null), 2000);
+            };
+            
+            return (
+                <div className="max-w-6xl mx-auto mt-16">
+                    <h2 className="text-3xl font-bold text-center text-green-400 mb-8 terminal-font reveal">
+                        <i className="fas fa-code mr-2"></i>Code Snippets & Projects
+                    </h2>
+                    
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        {projects.map((project, index) => (
+                            <div 
+                                key={index} 
+                                className="bg-black bg-opacity-80 border border-green-500 rounded-lg overflow-hidden reveal"
+                                style={{ animationDelay: `${index * 0.2}s` }}
+                            >
+                                <div className="p-6">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div>
+                                            <h3 className="text-xl font-bold text-amber-300 terminal-font">
+                                                {project.title}
+                                            </h3>
+                                            <p className="text-gray-300 mt-2">{project.description}</p>
+                                        </div>
+                                        <div className="flex space-x-2">
+                                            <a 
+                                                href={project.github}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-gray-400 hover:text-green-400 transition-colors"
+                                                title="View Source Code"
+                                            >
+                                                <i className="fab fa-github text-lg"></i>
+                                            </a>
+                                            <a 
+                                                href={project.live}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-gray-400 hover:text-cyan-400 transition-colors"
+                                                title="Live Preview"
+                                            >
+                                                <i className="fas fa-external-link-alt text-lg"></i>
+                                            </a>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="mb-4">
+                                        <div className="flex flex-wrap gap-2">
+                                            {project.tech.map((tech, techIndex) => (
+                                                <span 
+                                                    key={techIndex}
+                                                    className="px-3 py-1 bg-gray-900 text-green-300 rounded-full text-xs terminal-font"
+                                                >
+                                                    {tech}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div className="relative">
+                                    <div className="bg-gray-900 px-4 py-2 flex justify-between items-center">
+                                        <div className="text-sm text-gray-400 terminal-font">
+                                            example.js
+                                        </div>
+                                        <button
+                                            onClick={() => copyToClipboard(project.codeSnippet, index)}
+                                            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-green-300 text-sm rounded transition-colors terminal-font"
+                                        >
+                                            {copiedIndex === index ? (
+                                                <>
+                                                    <i className="fas fa-check mr-1"></i> Copied!
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <i className="far fa-copy mr-1"></i> Copy Code
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                    
+                                    <pre className="bg-gray-950 p-4 overflow-x-auto text-sm terminal-font text-green-300">
+                                        <code>{project.codeSnippet}</code>
+                                    </pre>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Dark Mode Toggle
+        const DarkModeToggle = () => {
+            const [darkMode, setDarkMode] = useState(true);
+            
+            const toggleDarkMode = () => {
+                setDarkMode(!darkMode);
+                if (!darkMode) {
+                    document.body.classList.add('crt');
+                } else {
+                    document.body.classList.remove('crt');
+                }
+            };
+            
+            return (
+                <button
+                    onClick={toggleDarkMode}
+                    className="fixed top-4 right-4 z-50 w-12 h-6 bg-gray-900 rounded-full p-1 border border-green-500 flex items-center transition-all duration-300"
+                >
+                    <div 
+                        className={`w-4 h-4 rounded-full transition-transform duration-300 ${darkMode ? 'bg-green-400 translate-x-6' : 'bg-amber-400 translate-x-0'}`}
+                    />
+                </button>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const [revealed, setRevealed] = useState(false);
+            
+            useEffect(() => {
+                // Add reveal animations on scroll
+                const revealElements = () => {
+                    const reveals = document.querySelectorAll('.reveal');
+                    reveals.forEach(element => {
+                        const windowHeight = window.innerHeight;
+                        const elementTop = element.getBoundingClientRect().top;
+                        const elementVisible = 150;
+                        
+                        if (elementTop < windowHeight - elementVisible) {
+                            element.classList.add('active');
+                        }
+                    });
+                };
+                
+                window.addEventListener('scroll', revealElements);
+                revealElements(); // Initial check
+                
+                return () => window.removeEventListener('scroll', revealElements);
+            }, []);
+            
+            return (
+                <div className="min-h-screen p-4 md:p-8">
+                    <CustomCursor />
+                    <MatrixRain />
+                    <DarkModeToggle />
+                    
+                    {/* Header */}
+                    <header className="max-w-6xl mx-auto text-center mb-12 reveal">
+                        <div className="flex flex-col items-center justify-center">
+                            <div className="w-32 h-32 rounded-full border-4 border-green-500 overflow-hidden mb-6 pulse">
+                                <div className="w-full h-full bg-gradient-to-br from-green-900 to-cyan-900 flex items-center justify-center">
+                                    <i className="fas fa-terminal text-5xl text-green-400"></i>
+                                </div>
+                            </div>
+                            <h1 className="text-5xl md:text-6xl font-bold text-green-400 terminal-font mb-4 glitch">
+                                The Terminal Enthusiast
+                            </h1>
+                            <p className="text-xl text-cyan-300 max-w-3xl mx-auto">
+                                Full Stack Developer • Open Source Contributor • Tech Enthusiast
+                            </p>
+                            <div className="mt-6 flex flex-wrap justify-center gap-4">
+                                <a 
+                                    href="#terminal" 
+                                    className="px-6 py-3 bg-green-900 hover:bg-green-800 text-green-300 rounded-lg terminal-font border border-green-700 transition-all duration-300 hover:scale-105"
+                                >
+                                    <i className="fas fa-terminal mr-2"></i>Launch Terminal
+                                </a>
+                                <a 
+                                    href="#projects" 
+                                    className="px-6 py-3 bg-gray-900 hover:bg-gray-800 text-cyan-300 rounded-lg terminal-font border border-cyan-700 transition-all duration-300 hover:scale-105"
+                                >
+                                    <i className="fas fa-code mr-2"></i>View Projects
+                                </a>
+                                <a 
+                                    href="#contact" 
+                                    className="px-6 py-3 bg-gray-900 hover:bg-gray-800 text-amber-300 rounded-lg terminal-font border border-amber-700 transition-all duration-300 hover:scale-105"
+                                >
+                                    <i className="fas fa-envelope mr-2"></i>Get in Touch
+                                </a>
+                            </div>
+                        </div>
+                    </header>
+                    
+                    {/* Main Content */}
+                    <main className="max-w-6xl mx-auto">
+                        <section id="terminal" className="mb-16">
+                            <InteractiveTerminal />
+                        </section>
+                        
+                        <section id="github" className="mb-16">
+                            <GitHubActivity />
+                        </section>
+                        
+                        <section id="projects" className="mb-16">
+                            <Projects />
+                        </section>
+                        
+                        {/* Contact Section */}
+                        <section id="contact" className="max-w-4xl mx-auto mb-16 reveal">
+                            <div className="bg-black bg-opacity-70 border border-green-500 rounded-lg p-8">
+                                <h2 className="text-3xl font-bold text-green-400 mb-6 terminal-font text-center">
+                                    <i className="fas fa-network-wired mr-2"></i>Connect With Me
+                                </h2>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div className="text-center p-6 bg-gray-900 rounded-lg border border-green-700 hover:border-green-500 transition-colors">
+                                        <div className="text-4xl text-cyan-400 mb-4">
+                                            <i className="fas fa-envelope"></i>
+                                        </div>
+                                        <h3 className="text-xl font-bold text-green-300 mb-2">Email</h3>
+                                        <p className="text-gray-300 terminal-font">ahmad.fauzi@example.com</p>
+                                        <a 
+                                            href="mailto:ahmad.fauzi@example.com" 
+                                            className="inline-block mt-4 px-4 py-2 bg-cyan-900 hover:bg-cyan-800 text-cyan-300 rounded text-sm terminal-font transition-colors"
+                                        >
+                                            Send Message
+                                        </a>
+                                    </div>
+                                    
+                                    <div className="text-center p-6 bg-gray-900 rounded-lg border border-green-700 hover:border-green-500 transition-colors">
+                                        <div className="text-4xl text-amber-400 mb-4">
+                                            <i className="fab fa-github"></i>
+                                        </div>
+                                        <h3 className="text-xl font-bold text-green-300 mb-2">GitHub</h3>
+                                        <p className="text-gray-300 terminal-font">@ahmadfauzi</p>
+                                        <a 
+                                            href="https://github.com/ahmadfauzi" 
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-block mt-4 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-green-300 rounded text-sm terminal-font transition-colors"
+                                        >
+                                            View Profile
+                                        </a>
+                                    </div>
+                                    
+                                    <div className="text-center p-6 bg-gray-900 rounded-lg border border-green-700 hover:border-green-500 transition-colors">
+                                        <div className="text-4xl text-blue-400 mb-4">
+                                            <i className="fab fa-linkedin"></i>
+                                        </div>
+                                        <h3 className="text-xl font-bold text-green-300 mb-2">LinkedIn</h3>
+                                        <p className="text-gray-300 terminal-font">Ahmad Fauzi</p>
+                                        <a 
+                                            href="https://linkedin.com/in/ahmadfauzi" 
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-block mt-4 px-4 py-2 bg-blue-900 hover:bg-blue-800 text-blue-300 rounded text-sm terminal-font transition-colors"
+                                        >
+                                            Connect
+                                        </a>
+                                    </div>
+                                </div>
+                                
+                                <div className="mt-8 pt-8 border-t border-gray-700">
+                                    <p className="text-center text-gray-400">
+                                        <i className="fas fa-code mr-2"></i>
+                                        This portfolio is open source! View the code on 
+                                        <a 
+                                            href="https://github.com/ahmadfauzi/terminal-portfolio" 
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-green-400 hover:text-green-300 ml-1 terminal-font"
+                                        >
+                                            GitHub
+                                        </a>
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+                    </main>
+                    
+                    {/* Footer */}
+                    <footer className="max-w-6xl mx-auto text-center py-8 border-t border-gray-800 text-gray-500 text-sm terminal-font reveal">
+                        <div className="flex flex-col md:flex-row justify-between items-center">
+                            <div className="mb-4 md:mb-0">
+                                <span className="text-green-400">&lt;/&gt;</span> with 
+                                <span className="text-red-400 mx-1">♥</span> by 
+                                <span className="text-cyan-400 ml-1">Ahmad Fauzi</span>
+                            </div>
+                            <div className="flex space-x-6">
+                                <a href="#" className="text-gray-400 hover:text-green-400 transition-colors">
+                                    <i className="fab fa-twitter"></i>
+                                </a>
+                                <a href="#" className="text-gray-400 hover:text-blue-400 transition-colors">
+                                    <i className="fab fa-linkedin"></i>
+                                </a>
+                                <a href="#" className="text-gray-400 hover:text-amber-400 transition-colors">
+                                    <i className="fab fa-dev"></i>
+                                </a>
+                                <a href="#" className="text-gray-400 hover:text-purple-400 transition-colors">
+                                    <i className="fab fa-discord"></i>
+                                </a>
+                            </div>
+                            <div className="mt-4 md:mt-0">
+                                © {new Date().getFullYear()} | v1.0.0
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
